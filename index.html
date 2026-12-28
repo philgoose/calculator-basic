@@ -5,12 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>계산기</title>
     <link rel="stylesheet" href="styles.css" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
   </head>
   <body>
     <main class="app">
@@ -48,8 +42,11 @@
           <button type="button" class="key key--op key--equals" data-action="equals">=</button>
         </div>
       </div>
-      <p class="hint">키보드: 숫자·연산자·Enter(=)·Escape(AC)·Backspace</p>
+      <p class="hint">키보드: 숫자·연산자·Enter(=)·Escape(AC)·Backspace · %는 입력값 ÷ 100</p>
+      <section class="history"><div class="history-actions"><button type="button" id="copy-result">결과 복사</button><button type="button" id="clear-history">기록 지우기</button></div>
+      <p id="status" role="status"></p><h2>계산 기록</h2><p id="history-empty">아직 기록이 없습니다.</p><ol id="history-list"></ol><p class="hint">기록은 이 탭을 닫으면 사라집니다. 외부 통신 없이 실행됩니다.</p></section>
     </main>
     <script src="app.js"></script>
   </body>
 </html>
+
