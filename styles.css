@@ -173,3 +173,7 @@ body {
     font-size: 1rem;
   }
 }
+
+
+.history{margin-top:1rem;background:var(--surface);border-radius:var(--radius);padding:1rem}.history h2{font-size:1rem;margin:.5rem 0}.history-actions{display:flex;gap:.5rem}.history-actions button{flex:1;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:.6rem;color:var(--text);cursor:pointer}.history ol{max-height:10rem;overflow:auto;padding-left:1.5rem;font-size:.85rem;line-height:1.7;overflow-wrap:anywhere}.history p{font-size:.8rem;color:var(--text-muted)}.history button:focus-visible{outline:2px solid var(--accent)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
