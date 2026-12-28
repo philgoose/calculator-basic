@@ -1,224 +1,80 @@
 (function () {
   "use strict";
-
-  const displayEl = document.getElementById("display");
-  const expressionEl = document.getElementById("expression");
-  const keysEl = document.getElementById("keys");
-
-  const OP_MAP = { "÷": "/", "×": "*", "−": "-" };
-  const OP_DISPLAY = { "/": "÷", "*": "×", "-": "−", "+": "+" };
-
-  let display = "0";
-  let stored = null;
-  let pendingOp = null;
-  let fresh = true;
-
-  function formatNumber(n) {
-    if (!Number.isFinite(n)) return "오류";
-    const s = String(n);
-    if (s.length > 14) {
-      const exp = n.toExponential(6);
-      return exp.length > 14 ? n.toExponential(4) : exp;
-    }
-    return s;
+  const $ = id => document.getElementById(id);
+  const opSymbol = { "/": "÷", "*": "×", "-": "−", "+": "+" };
+  const opMap = { "÷": "/", "×": "*", "−": "-" };
+  let display = "0", stored = null, op = null, fresh = true, last = null, rows = [];
+  const format = n => Number.isFinite(n) ? String(Number(n.toPrecision(12))) : "오류";
+  function view() {
+    $("display").textContent = display;
+    $("expression").textContent = stored !== null && op ? format(stored) + " " + opSymbol[op] : "";
+    $("history-list").replaceChildren(...rows.map(row => {
+      const li=document.createElement("li"); li.textContent=row;return li;
+    }));
+    $("history-empty").hidden = rows.length > 0;
   }
-
-  function updateView() {
-    displayEl.textContent = display;
-    if (stored !== null && pendingOp) {
-      expressionEl.textContent =
-        formatNumber(stored) + " " + (OP_DISPLAY[pendingOp] || pendingOp);
-    } else {
-      expressionEl.textContent = "";
-    }
+  function reset() { display="0";stored=null;op=null;fresh=true;last=null; }
+  function digit(d) {
+    if(display==="오류")reset();
+    if(fresh || display==="0"){display=d;fresh=false;}
+    else if(display.replace(/[.-]/g,"").length<14)display+=d;
   }
-
-  function applyOp(a, b, op) {
-    switch (op) {
-      case "+":
-        return a + b;
-      case "-":
-        return a - b;
-      case "*":
-        return a * b;
-      case "/":
-        return b === 0 ? NaN : a / b;
-      default:
-        return b;
-    }
+  function decimal(){if(display==="오류")reset(); if(fresh){display="0.";fresh=false;}else if(!display.includes(".")) display+=".";}
+  function calculate(a,b,k){
+    if(k==="+")return a+b;
+    if(k==="-")return a-b;
+    if(k==="*")return a*b;
+    if(k==="/")return b===0?NaN:a/b;
+    return NaN;
   }
-
-  function inputDigit(d) {
-    if (fresh) {
-      display = d === "0" ? "0" : d;
-      fresh = false;
-    } else if (display === "0" && d !== "0") {
-      display = d;
-    } else if (display.replace(".", "").length < 14) {
-      display += d;
+  function finish(a,b,k){
+    display=format(calculate(a,b,k));
+    rows.unshift(format(a)+" "+opSymbol[k]+" "+format(b)+" = "+display);
+    rows=rows.slice(0,20);
+    if(display==="오류"){stored=null;op=null;last=null;fresh=true;return false;}
+    return true;
+  }
+  function operator(k){
+    if(display==="오류")return;
+    k=opMap[k]||k;
+    if(op&&!fresh){if(!finish(stored,Number(display),op))return;}
+    stored=Number(display);op=k;fresh=true;last=null;
+  }
+  function eq(){
+    if(display==="오류")return;
+    if(op){
+      let b=Number(display), k=op, a=stored;
+      stored=null;op=null;
+      if(finish(a,b,k)){last={b,k};fresh=true;}
+    }else if(last&&fresh){
+      finish(Number(display),last.b,last.k);
     }
   }
-
-  function inputDecimal() {
-    if (fresh) {
-      display = "0.";
-      fresh = false;
-      return;
-    }
-    if (!display.includes(".")) display += ".";
+  function action(a){
+    if(a==="clear")reset();
+    else if(a==="decimal")decimal();
+    else if(a==="equals")eq();
+    else if(a==="sign"&&display!=="오류"&&Number(display)!==0){display=display.startsWith("-")?display.slice(1):"-"+display;fresh=false;}
+    else if(a==="percent"&&display!=="오류"){display=format(Number(display)/100);fresh=false;}
+    else if(a==="backspace"){if(display==="오류")reset();else if(!fresh){display=display.slice(0,-1);if(!display||display==="-")display="0";}}
   }
-
-  function commitPending() {
-    const cur = parseFloat(display);
-    if (stored === null || !pendingOp) {
-      stored = cur;
-      return;
-    }
-    const next = applyOp(stored, cur, pendingOp);
-    stored = next;
-    display = formatNumber(next);
-    fresh = true;
-  }
-
-  function setOperator(op) {
-    const internal = OP_MAP[op] || op;
-    const cur = parseFloat(display);
-    if (stored === null) {
-      stored = cur;
-    } else if (!fresh && pendingOp) {
-      commitPending();
-    } else if (fresh && pendingOp) {
-      stored = cur;
-    }
-    pendingOp = internal;
-    fresh = true;
-    updateView();
-  }
-
-  function equals() {
-    if (pendingOp === null) return;
-    commitPending();
-    pendingOp = null;
-    updateView();
-  }
-
-  function clearAll() {
-    display = "0";
-    stored = null;
-    pendingOp = null;
-    fresh = true;
-    updateView();
-  }
-
-  function toggleSign() {
-    if (display === "0" || display === "오류") return;
-    if (display.startsWith("-")) display = display.slice(1);
-    else display = "-" + display;
-    updateView();
-  }
-
-  function percent() {
-    const n = parseFloat(display);
-    if (!Number.isFinite(n)) return;
-    display = formatNumber(n / 100);
-    fresh = true;
-    updateView();
-  }
-
-  keysEl.addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-digit], button[data-op], button[data-action]");
-    if (!btn) return;
-
-    if (display === "오류") clearAll();
-
-    if (btn.dataset.digit !== undefined) {
-      inputDigit(btn.dataset.digit);
-      updateView();
-      return;
-    }
-    if (btn.dataset.op) {
-      setOperator(btn.dataset.op);
-      return;
-    }
-    switch (btn.dataset.action) {
-      case "decimal":
-        inputDecimal();
-        updateView();
-        break;
-      case "equals":
-        equals();
-        break;
-      case "clear":
-        clearAll();
-        break;
-      case "sign":
-        toggleSign();
-        break;
-      case "percent":
-        percent();
-        break;
-      default:
-        break;
-    }
+  $("keys").addEventListener("click",e=>{
+    const b=e.target.closest("button[data-digit],button[data-op],button[data-action]");if(!b)return;
+    if(b.dataset.digit!==undefined)digit(b.dataset.digit);
+    else if(b.dataset.op)operator(b.dataset.op);
+    else action(b.dataset.action);
+    view();
   });
-
-  document.addEventListener("keydown", (e) => {
-    if (display === "오류" && e.key !== "Escape") return;
-
-    if (e.key >= "0" && e.key <= "9") {
-      e.preventDefault();
-      inputDigit(e.key);
-      updateView();
-      return;
-    }
-    if (e.key === ".") {
-      e.preventDefault();
-      inputDecimal();
-      updateView();
-      return;
-    }
-    if (e.key === "+" || e.key === "-") {
-      e.preventDefault();
-      setOperator(e.key);
-      return;
-    }
-    if (e.key === "*") {
-      e.preventDefault();
-      setOperator("×");
-      return;
-    }
-    if (e.key === "/") {
-      e.preventDefault();
-      e.stopPropagation();
-      setOperator("÷");
-      return;
-    }
-    if (e.key === "Enter" || e.key === "=") {
-      e.preventDefault();
-      equals();
-      return;
-    }
-    if (e.key === "Escape") {
-      e.preventDefault();
-      clearAll();
-      return;
-    }
-    if (e.key === "Backspace") {
-      e.preventDefault();
-      if (display === "오류") {
-        clearAll();
-        return;
-      }
-      if (fresh) return;
-      if (display.length <= 1 || (display.startsWith("-") && display.length === 2)) {
-        display = "0";
-        fresh = true;
-      } else {
-        display = display.slice(0, -1);
-      }
-      updateView();
-    }
+  document.addEventListener("keydown",e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey||e.target.matches("input,textarea,select"))return;
+    const key=e.key, a={".":"decimal","Enter":"equals","=":"equals","Escape":"clear","Backspace":"backspace","%":"percent"}[key];
+    if(/^\d$/.test(key))digit(key);else if(key in opSymbol)operator(key);else if(a)action(a);else return;
+    e.preventDefault();view();
   });
-
-  updateView();
+  $("clear-history").addEventListener("click",()=>{rows=[];view();});
+  $("copy-result").addEventListener("click",async()=>{
+    try{await navigator.clipboard.writeText(display);$("status").textContent="결과를 복사했습니다.";}
+    catch{const t=document.createElement("textarea");t.value=display;document.body.append(t);t.select();const ok=document.execCommand("copy");t.remove();$("status").textContent=ok?"결과를 복사했습니다.":"결과를 선택하여 직접 복사해 주세요.";}
+  });
+  view();
 })();
